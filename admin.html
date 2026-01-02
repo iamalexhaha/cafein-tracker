@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STAFF ONLY | CAFE!N KPLUS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: sans-serif; background-color: #000; color: #fff; }
+        input, select { background-color: #111; border: 1px solid #333; color: #fff; outline: none; transition: border 0.3s; }
+        input:focus { border-color: #fff; }
+        .btn-primary { background-color: #fff; color: #000; font-weight: 900; letter-spacing: 0.1em; transition: all 0.2s; }
+        .btn-primary:active { transform: scale(0.98); opacity: 0.8; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-6">
+
+    <div class="w-full max-w-sm border border-gray-800 p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl font-black italic uppercase tracking-tighter">Staff Only</h1>
+            <p class="text-[10px] font-bold tracking-[0.3em] text-gray-500 mt-2 uppercase">Amount Entry System</p>
+        </header>
+
+        <div id="authPanel">
+            <input type="password" id="pinInput" placeholder="ENTER PIN" class="w-full py-4 px-4 text-center text-2xl tracking-[0.5em] mb-4">
+            <button onclick="checkAuth()" class="btn-primary w-full py-4 uppercase text-xs">Authorize</button>
+        </div>
+
+        <div id="mainPanel" class="hidden">
+            <div class="mb-6">
+                <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Select Community</label>
+                <select id="communityList" class="w-full py-4 px-4 text-sm font-bold uppercase"></select>
+            </div>
+            
+            <div class="mb-10">
+                <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Transaction Amount (NTD)</label>
+                <input type="number" id="spendAmount" placeholder="0" class="w-full py-4 px-4 text-3xl font-black italic">
+            </div>
+
+            <button id="submitBtn" class="btn-primary w-full py-5 uppercase text-sm mb-4">Update Accumulation</button>
+            <div id="statusMsg" class="text-center text-[10px] font-bold uppercase tracking-widest h-4"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, getDocs, doc, updateDoc, increment, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBlsYZ3pas9y37cVG6y6SXLROBWKtSdMkI",
+            authDomain: "cafein-kplus-tracker.firebaseapp.com",
+            projectId: "cafein-kplus-tracker",
+            storageBucket: "cafein-kplus-tracker.firebasestorage.app",
+            messagingSenderId: "949329789400",
+            appId: "1:949329789400:web:7468d779120400640472ad"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // 授權檢查 (預設密碼 2026)
+        window.checkAuth = () => {
+            const pin = document.getElementById('pinInput').value;
+            if (pin === "2026") {
+                document.getElementById('authPanel').classList.add('hidden');
+                document.getElementById('mainPanel').classList.remove('hidden');
+                fetchCommunities();
+            } else {
+                alert("ACCESS DENIED");
+            }
+        };
+
+        // 載入清單
+        async function fetchCommunities() {
+            const select = document.getElementById('communityList');
+            const q = query(collection(db, "communities"), orderBy("name"));
+            const snap = await getDocs(q);
+            snap.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d.id;
+                opt.textContent = d.data().name;
+                select.appendChild(opt);
+            });
+        }
+
+        // 更新金額
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            const id = document.getElementById('communityList').value;
+            const amt = parseInt(document.getElementById('spendAmount').value);
+            const msg = document.getElementById('statusMsg');
+
+            if (!amt || amt <= 0) return;
+
+            try {
+                msg.innerText = "PROCESSING...";
+                msg.style.color = "#fff";
+                
+                await updateDoc(doc(db, "communities", id), {
+                    total: increment(amt)
+                });
+
+                msg.innerText = "UPDATE SUCCESSFUL";
+                msg.style.color = "#4ade80";
+                document.getElementById('spendAmount').value = "";
+                
+                setTimeout(() => { msg.innerText = ""; }, 3000);
+            } catch (e) {
+                msg.innerText = "SYSTEM ERROR";
+                msg.style.color = "#f87171";
+                console.error(e);
+            }
+        });
+    </script>
+</body>
+</html>
